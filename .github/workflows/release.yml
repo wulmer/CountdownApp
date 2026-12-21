@@ -1,0 +1,28 @@
+name: Release Build
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@a5ac7e51b41094c9040a0a02aaa15137710e6236 # v4.3.8
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7f7dcc9c355c18e # v10.3.2
+        with:
+          version: "0.13.5"
+      - name: Build executable
+        run: |
+          uv run pyinstaller --clean CountdownGallery.spec
+      - name: Rename executable with tag
+        run: |
+          $tag = "${{ github.ref_name }}"
+          Copy-Item "dist\CountdownGallery.exe" "dist\CountdownGallery-${tag}.exe"
+      - name: Upload to release
+        uses: softprops/action-gh-release@9d3c93a3609750431c6ad688d163c16e4fa97b13 # v0.1.22
+        with:
+          files: dist/CountdownGallery-${{ github.ref_name }}.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
