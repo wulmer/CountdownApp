@@ -239,6 +239,15 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
     def setTimerPaddingY(self, padding):
         self._timerWidget.setPaddingY(padding)
 
+    def setTimerAnimationEnabled(self, enabled: bool):
+        self._timerWidget.setAnimationEnabled(enabled)
+
+    def setTimerAnimationZoom(self, zoom_percent: int):
+        self._timerWidget.setAnimationZoomPercent(zoom_percent)
+
+    def setTimerAnimationStartSeconds(self, seconds: int):
+        self._timerWidget.setAnimationStartSeconds(seconds)
+
     def set_background_picture(self, filename: Path):
         self._slidesWidget.show()
         return self._slidesWidget.set_background_picture(filename)
@@ -380,7 +389,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, event):
         if self._timerWidget is not None:
-            self._timerWidget._active = False
+            self._timerWidget.cancel()
         self._config_window.close()
         event.accept()
 
@@ -391,6 +400,7 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._gallery_window = gallery_window
         self._timer_color = QtGui.QColor("white")
         uic.loadUi(resource_path("config.ui"), self)
+        self._create_settings_tabs()
         self._init_ui()
 
         # initialize app with config dialog values
@@ -402,9 +412,36 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self.on_font_changed()
         self.on_padding_x_value_changed()
         self.on_padding_y_value_changed()
+        self.on_timer_animation_enabled_changed()
+        self.on_timer_animation_settings_changed()
         self.on_slideshow_padding_changed()
 
         self.show()
+
+    def _create_settings_tabs(self):
+        root_layout = self.layout()
+        self._settings_tabs = QtWidgets.QTabWidget(self)
+        tab_groups = (
+            ("Timer", ("groupBox", "_timer_animation_group")),
+            ("Bilder && Musik", ("groupBox_4", "groupBox_2", "groupBox_3", "groupBox_5")),
+            # ("Hintergrund", ("groupBox_2",)),
+            # ("Diashow", ("groupBox_3",)),
+            # ("Video", ("groupBox_5",)),
+        )
+
+        for title, group_names in tab_groups:
+            page = QtWidgets.QWidget(self._settings_tabs)
+            page_layout = QtWidgets.QVBoxLayout(page)
+            for group_name in group_names:
+                group = self.findChild(QtWidgets.QGroupBox, group_name)
+                if group is None:
+                    raise RuntimeError(f"Missing settings group: {group_name}")
+                root_layout.removeWidget(group)
+                page_layout.addWidget(group)
+            page_layout.addStretch(1)
+            self._settings_tabs.addTab(page, title)
+
+        root_layout.insertWidget(0, self._settings_tabs)
 
     def _init_ui(self):
         self._visible_timer_cb.stateChanged.connect(self.on_timer_visible_cb_changed)
@@ -428,6 +465,15 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._padding_x_slider.valueChanged.connect(self.on_padding_x_value_changed)
         self._padding_y_slider.valueChanged.connect(self.on_padding_y_value_changed)
         self._auto_quit_cb.stateChanged.connect(self.on_auto_quit_cb_changed)
+        self._timer_animation_cb.toggled.connect(
+            self.on_timer_animation_enabled_changed
+        )
+        self._timer_animation_zoom.valueChanged.connect(
+            self.on_timer_animation_settings_changed
+        )
+        self._timer_animation_start_seconds.valueChanged.connect(
+            self.on_timer_animation_settings_changed
+        )
 
         self._music_fn_button.setIcon(
             QtWidgets.QApplication.style().standardIcon(
@@ -487,6 +533,20 @@ class GalleryConfigWindow(QtWidgets.QWidget):
 
     def on_auto_quit_cb_changed(self):
         self._gallery_window._auto_quit = self._auto_quit_cb.isChecked()
+
+    def on_timer_animation_enabled_changed(self):
+        enabled = self._timer_animation_cb.isChecked()
+        self._gallery_window.setTimerAnimationEnabled(enabled)
+        self._timer_animation_zoom.setEnabled(enabled)
+        self._timer_animation_start_seconds.setEnabled(enabled)
+
+    def on_timer_animation_settings_changed(self):
+        self._gallery_window.setTimerAnimationZoom(
+            self._timer_animation_zoom.value()
+        )
+        self._gallery_window.setTimerAnimationStartSeconds(
+            self._timer_animation_start_seconds.value()
+        )
 
     def on_timer_visible_cb_changed(self):
         if self._visible_timer_cb.isChecked():
