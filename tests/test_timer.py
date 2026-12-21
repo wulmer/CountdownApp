@@ -1,11 +1,13 @@
 import datetime
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6 import QtWidgets
+from PyQt6 import QtCore, QtWidgets
 
 from countdownapp.gallery import GalleryCountdownWindow
 from countdownapp.timer import CountdownTimer
@@ -94,25 +96,30 @@ class CountdownTimerAnimationTests(unittest.TestCase):
         self.assertTrue(self.timer._digit_opacities)
 
     def test_configuration_updates_animation_start_in_seconds(self):
-        window = GalleryCountdownWindow()
-        try:
-            self.assertIsNone(
-                window._config_window.findChild(
-                    QtWidgets.QSpinBox, "_timer_animation_duration"
-                )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = QtCore.QSettings(
+                str(Path(tmpdir) / "settings.ini"),
+                QtCore.QSettings.Format.IniFormat,
             )
-            control = window._config_window._timer_animation_start_seconds
-            self.assertEqual(control.value(), 60)
-            self.assertEqual(control.suffix(), " s")
-            self.assertEqual(window._timerWidget._animation_start_seconds, 60)
-            control.setValue(17)
-            self.assertEqual(window._timerWidget._animation_start_seconds, 17)
-            window._config_window._timer_animation_cb.setChecked(False)
-            self.assertFalse(control.isEnabled())
-            window._config_window._timer_animation_cb.setChecked(True)
-            self.assertTrue(control.isEnabled())
-        finally:
-            window.close()
+            window = GalleryCountdownWindow(settings)
+            try:
+                self.assertIsNone(
+                    window._config_window.findChild(
+                        QtWidgets.QSpinBox, "_timer_animation_duration"
+                    )
+                )
+                control = window._config_window._timer_animation_start_seconds
+                self.assertEqual(control.value(), 60)
+                self.assertEqual(control.suffix(), " s")
+                self.assertEqual(window._timerWidget._animation_start_seconds, 60)
+                control.setValue(17)
+                self.assertEqual(window._timerWidget._animation_start_seconds, 17)
+                window._config_window._timer_animation_cb.setChecked(False)
+                self.assertFalse(control.isEnabled())
+                window._config_window._timer_animation_cb.setChecked(True)
+                self.assertTrue(control.isEnabled())
+            finally:
+                window.close()
 
 
 if __name__ == "__main__":
