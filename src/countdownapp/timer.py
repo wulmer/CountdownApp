@@ -2,7 +2,7 @@ import datetime
 import time
 from threading import Thread
 
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt6 import QtCore, QtGui, QtWidgets
 
 
 class CountdownTimer(QtWidgets.QLabel):
@@ -19,8 +19,8 @@ class CountdownTimer(QtWidgets.QLabel):
 
     def _init_ui(self):
         # Make the background translucent
-        self.setAttribute(QtCore.Qt.WA_TranslucentBackground, on=True)
-        self.setFont(QtGui.QFont("Arial", 200, QtGui.QFont.Bold, False))
+        self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground, on=True)
+        self.setFont(QtGui.QFont("Arial", 200, QtGui.QFont.Weight.Bold, italic=False))
         self.setFontColor(QtGui.QColor("white"))
         self.setMargin(0)
 

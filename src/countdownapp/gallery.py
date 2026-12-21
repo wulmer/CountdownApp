@@ -2,7 +2,7 @@ import datetime
 import sys
 from pathlib import Path
 
-from PyQt5 import QtCore, QtGui, QtMultimedia, QtMultimediaWidgets, QtWidgets, uic
+from PyQt6 import QtCore, QtGui, QtMultimedia, QtMultimediaWidgets, QtWidgets, uic
 
 from .timer import CountdownTimer
 
@@ -159,6 +159,8 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         self._is_fullscreen: bool = False
         self._timerCorner: int = 3
         self._music_player = QtMultimedia.QMediaPlayer()
+        self._music_audio_output = QtMultimedia.QAudioOutput(self._music_player)
+        self._music_player.setAudioOutput(self._music_audio_output)
         self._auto_quit: bool = True
         self._init_ui()
         self._config_window = GalleryConfigWindow(self)
@@ -202,17 +204,15 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         self._video_widget.hide()
         self._video_widget.lower()
 
-        self._video_player = QtMultimedia.QMediaPlayer(
-            None, QtMultimedia.QMediaPlayer.VideoSurface
+        self._video_player = QtMultimedia.QMediaPlayer(self)
+        self._video_audio_output = QtMultimedia.QAudioOutput(self._video_player)
+        self._video_player.setAudioOutput(self._video_audio_output)
+        self._video_player.errorOccurred.connect(
+            lambda error, error_string: print(error, error_string)
         )
-        self._video_player.error.connect(lambda x: print(x))
         self._video_player.setVideoOutput(self._video_widget)
-        self._video_player.stateChanged[QtMultimedia.QMediaPlayer.State].connect(
-            self._on_video_state_changed
-        )
-        self._video_player.mediaStatusChanged[
-            QtMultimedia.QMediaPlayer.MediaStatus
-        ].connect(self._media_status_changed)
+        self._video_player.playbackStateChanged.connect(self._on_video_state_changed)
+        self._video_player.mediaStatusChanged.connect(self._media_status_changed)
 
         self._stacked_widget.addWidget(self._video_widget)
 
@@ -224,7 +224,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def setRemainingMusicTime(self, diff_seconds):
         mp = self._music_player
-        if mp.isAudioAvailable():
+        if mp.hasAudio():
             duration = mp.duration()
             seek_time = int(duration - diff_seconds * 1000)
             if seek_time >= 0:
@@ -253,27 +253,27 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
             self._shortcut_help_label.setHidden(False)
 
     def keyPressEvent(self, event):
-        if event.key() == QtCore.Qt.Key_F:
+        if event.key() == QtCore.Qt.Key.Key_F:
             self.setFullScreen(not self._is_fullscreen)
-        elif event.key() == QtCore.Qt.Key_Q:
+        elif event.key() == QtCore.Qt.Key.Key_Q:
             self.close()
-        elif event.key() == QtCore.Qt.Key_1:
+        elif event.key() == QtCore.Qt.Key.Key_1:
             self.setTimerCorner(1)
-        elif event.key() == QtCore.Qt.Key_2:
+        elif event.key() == QtCore.Qt.Key.Key_2:
             self.setTimerCorner(2)
-        elif event.key() == QtCore.Qt.Key_3:
+        elif event.key() == QtCore.Qt.Key.Key_3:
             self.setTimerCorner(3)
-        elif event.key() == QtCore.Qt.Key_4:
+        elif event.key() == QtCore.Qt.Key.Key_4:
             self.setTimerCorner(4)
-        elif event.key() == QtCore.Qt.Key_6:
+        elif event.key() == QtCore.Qt.Key.Key_6:
             self.setTimerCorner(6)
-        elif event.key() == QtCore.Qt.Key_7:
+        elif event.key() == QtCore.Qt.Key.Key_7:
             self.setTimerCorner(7)
-        elif event.key() == QtCore.Qt.Key_8:
+        elif event.key() == QtCore.Qt.Key.Key_8:
             self.setTimerCorner(8)
-        elif event.key() == QtCore.Qt.Key_9:
+        elif event.key() == QtCore.Qt.Key.Key_9:
             self.setTimerCorner(9)
-        elif event.key() == QtCore.Qt.Key_Escape:
+        elif event.key() == QtCore.Qt.Key.Key_Escape:
             self.setFullScreen(False)
 
     def setTimerCorner(self, corner: int):
@@ -359,7 +359,10 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def _on_video_state_changed(self, state):
         print(f"video state: {state}")
-        if state == QtMultimedia.QMediaPlayer.State.StoppedState and self._auto_quit:
+        if (
+            state == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState
+            and self._auto_quit
+        ):
             self.close()
 
     def _on_timer_finished(self):
@@ -368,9 +371,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         video_file = self._config_window._vid_fn_label.text()
         if video_file:
             self._stacked_widget.setCurrentWidget(self._video_widget)
-            self._video_player.setMedia(
-                QtMultimedia.QMediaContent(QtCore.QUrl.fromLocalFile(video_file))
-            )
+            self._video_player.setSource(QtCore.QUrl.fromLocalFile(video_file))
             self._video_player.play()
         else:
             # no video, check if auto quit
@@ -429,7 +430,9 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._auto_quit_cb.stateChanged.connect(self.on_auto_quit_cb_changed)
 
         self._music_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._music_fn_button.clicked.connect(self.on_music_fn_button_clicked)
         self._music_play_button.clicked.connect(self.on_music_play_button_clicked)
@@ -442,17 +445,21 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._gallery_window._music_player.positionChanged.connect(
             self.on_music_position_changed
         )
-        self._gallery_window._music_player.stateChanged.connect(
+        self._gallery_window._music_player.playbackStateChanged.connect(
             self.on_music_player_state_changed
         )
 
         self._bg_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._bg_fn_button.clicked.connect(self.on_bg_fn_button_clicked)
 
         self._dir_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_DirIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_DirIcon
+            ),
         )
         self._dir_button.clicked.connect(self.on_dir_button_clicked)
 
@@ -463,7 +470,9 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         )
 
         self._vid_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._vid_fn_button.clicked.connect(self.on_vid_fn_button_clicked)
 
@@ -503,22 +512,22 @@ class GalleryConfigWindow(QtWidgets.QWidget):
 
     def on_music_play_button_clicked(self, checked):
         if (
-            self._gallery_window._music_player.state()
-            == QtMultimedia.QMediaPlayer.State.StoppedState
+            self._gallery_window._music_player.playbackState()
+            == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState
         ):
             music_file = Path(self._music_fn_label.text())
-            self._gallery_window._music_player.setMedia(
-                QtMultimedia.QMediaContent(QtCore.QUrl.fromLocalFile(str(music_file)))
+            self._gallery_window._music_player.setSource(
+                QtCore.QUrl.fromLocalFile(str(music_file))
             )
             self._gallery_window._music_player.play()
         else:
             self._gallery_window._music_player.stop()
 
     def on_music_player_state_changed(self, newstate):
-        if newstate == QtMultimedia.QMediaPlayer.State.PlayingState:
+        if newstate == QtMultimedia.QMediaPlayer.PlaybackState.PlayingState:
             QtCore.QTimer.singleShot(100, self.on_end_time_changed)
             self._music_play_button.setChecked(True)
-        if newstate == QtMultimedia.QMediaPlayer.State.StoppedState:
+        if newstate == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState:
             self._music_play_button.setChecked(False)
 
     def on_music_position_changed(self, position):
