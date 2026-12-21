@@ -8,9 +8,9 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@a5ac7e51b41094c9040a0a02aaa15137710e6236 # v4.3.8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7f7dcc9c355c18e # v10.3.2
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           version: "0.13.5"
       - name: Build executable
@@ -21,7 +21,7 @@ jobs:
           $tag = "${{ github.ref_name }}"
           Copy-Item "dist\CountdownGallery.exe" "dist\CountdownGallery-${tag}.exe"
       - name: Upload to release
-        uses: softprops/action-gh-release@9d3c93a3609750431c6ad688d163c16e4fa97b13 # v0.1.22
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: dist/CountdownGallery-${{ github.ref_name }}.exe
         env:
