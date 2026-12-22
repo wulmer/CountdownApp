@@ -602,11 +602,18 @@ wenn kein Video kommt</string>
        </spacer>
       </item>
       <item>
-       <widget class="QPushButton" name="_but_close">
-        <property name="text">
-         <string>Schließen</string>
-        </property>
-       </widget>
+        <widget class="QPushButton" name="_but_reset">
+         <property name="text">
+          <string>Zurücksetzen</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="_but_close">
+         <property name="text">
+          <string>Beenden</string>
+         </property>
+        </widget>
       </item>
      </layout>
     </widget>
@@ -646,6 +653,7 @@ wenn kein Video kommt</string>
   <tabstop>_slideshow_paddings</tabstop>
   <tabstop>_cb_show_slides_frame</tabstop>
   <tabstop>_but_fullscreen</tabstop>
+  <tabstop>_but_reset</tabstop>
   <tabstop>_but_close</tabstop>
  </tabstops>
  <resources/>

@@ -45,6 +45,11 @@ class PixmapView(QtWidgets.QWidget):
         self._pic = None
         self.resizeEvent()
 
+    def clear_background_picture(self):
+        self._bg_pic = None
+        self._bg_pic_label.clear()
+        self.resizeEvent()
+
     def calc_margins(self, outside, inside):
         horizontal_margin = int((outside.width() - inside.width()) / 2)
         vertical_margin = int((outside.height() - inside.height()) / 2)
@@ -135,6 +140,9 @@ class Slideshow(QtWidgets.QWidget):
     def set_background_picture(self, filename: Path):
         self._view.set_background_picture(filename)
 
+    def clear_background_picture(self):
+        self._view.clear_background_picture()
+
     def set_pixmap(self, pixmap):
         self._view.set_next(pixmap)
 
@@ -165,6 +173,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         self._music_audio_output = QtMultimedia.QAudioOutput(self._music_player)
         self._music_player.setAudioOutput(self._music_audio_output)
         self._auto_quit: bool = True
+        self._resetting_settings = False
         self._init_ui()
         self._config_window = GalleryConfigWindow(self, settings)
         self._config_window.show()
@@ -374,6 +383,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         if (
             state == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState
             and self._auto_quit
+            and not self._resetting_settings
         ):
             self.close()
 
@@ -424,6 +434,11 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._apply_settings(self._load_settings())
         self._init_ui()
 
+        self._initialize_application_from_settings()
+
+        self.show()
+
+    def _initialize_application_from_settings(self):
         # Initialize the application from the (possibly restored) dialog values.
         self.on_end_time_changed()
         self.on_pause_changed()
@@ -445,8 +460,6 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         slideshow_dir = self._dir_label.text()
         if slideshow_dir:
             self._gallery_window._slidesWidget.start(Path(slideshow_dir))
-
-        self.show()
 
     def _collect_settings(self) -> dict[str, object]:
         return {
@@ -631,10 +644,50 @@ class GalleryConfigWindow(QtWidgets.QWidget):
             self._settings.sync()
             if self._settings.status() != QtCore.QSettings.Status.NoError:
                 print("Warning: could not save CountdownGallery settings", file=sys.stderr)
+                return False
+            return True
         except (OSError, RuntimeError, TypeError, ValueError, OverflowError) as error:
             print(
                 f"Warning: could not save CountdownGallery settings: {error}",
                 file=sys.stderr,
+            )
+            return False
+
+    def on_reset_settings_clicked(self):
+        answer = QtWidgets.QMessageBox.question(
+            self,
+            "Einstellungen zurücksetzen",
+            "Alle Einstellungen auf Werkseinstellungen zurücksetzen? "
+            "Gespeicherte Werte werden ersetzt.",
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+
+        gallery = self._gallery_window
+        gallery._resetting_settings = True
+        try:
+            gallery._slidesWidget.stop()
+            gallery._slidesWidget.clear_background_picture()
+            gallery._music_player.stop()
+            gallery._music_player.setSource(QtCore.QUrl())
+            gallery._video_player.stop()
+            gallery._video_player.setSource(QtCore.QUrl())
+            gallery._video_widget.hide()
+            gallery._stacked_widget.setCurrentWidget(gallery._widget)
+        finally:
+            gallery._resetting_settings = False
+
+        self._apply_settings(self._settings_defaults.copy())
+        self._initialize_application_from_settings()
+        if not self._save_settings():
+            QtWidgets.QMessageBox.warning(
+                self,
+                "Einstellungen",
+                "Die Werkseinstellungen wurden übernommen, konnten aber nicht "
+                "gespeichert werden.",
             )
 
     def _create_settings_tabs(self):
@@ -745,6 +798,7 @@ class GalleryConfigWindow(QtWidgets.QWidget):
             lambda: self._gallery_window.setFullScreen(True)
         )
         self._but_close.clicked.connect(self.close)
+        self._but_reset.clicked.connect(self.on_reset_settings_clicked)
 
         self._cb_show_slides_frame.stateChanged.connect(
             self.on_show_slides_frame_cb_changed
@@ -871,10 +925,10 @@ class GalleryConfigWindow(QtWidgets.QWidget):
     def on_end_time_changed(self):
         text = self._end_time_input.text()
         try:
-            end_time = datetime.datetime.combine(
-                datetime.datetime.today(), datetime.time.fromisoformat(text)
-            )
             current_time = datetime.datetime.now()
+            end_time = datetime.datetime.combine(
+                current_time.date(), datetime.time.fromisoformat(text)
+            )
             diff_seconds = (end_time - current_time).total_seconds()
             if diff_seconds < 0:
                 end_time = end_time + datetime.timedelta(days=1)

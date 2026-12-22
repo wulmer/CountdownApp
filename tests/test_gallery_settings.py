@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -125,6 +126,45 @@ class GallerySettingsTests(unittest.TestCase):
                 )
             finally:
                 recovered_window.close()
+
+    def test_reset_requires_confirmation_and_persists_factory_defaults(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            settings = self.make_settings(Path(tmpdir) / "settings.ini")
+            window = GalleryCountdownWindow(settings)
+            config = window._config_window
+            config._end_time_input.setText("13:14:15")
+            config._visible_timer_cb.setChecked(False)
+            config._font_size_input.setText("144")
+            config._music_fn_label.setText("old-music.mp3")
+
+            self.assertEqual(config._but_reset.text(), "Zurücksetzen")
+            self.assertEqual(config._but_close.text(), "Beenden")
+
+            with patch(
+                "countdownapp.gallery.QtWidgets.QMessageBox.question",
+                return_value=QtWidgets.QMessageBox.StandardButton.No,
+            ):
+                config._but_reset.click()
+            self.assertEqual(config._end_time_input.text(), "13:14:15")
+
+            with patch(
+                "countdownapp.gallery.QtWidgets.QMessageBox.question",
+                return_value=QtWidgets.QMessageBox.StandardButton.Yes,
+            ):
+                config._but_reset.click()
+
+            try:
+                self.assertEqual(config._end_time_input.text(), "10:00:00")
+                self.assertTrue(config._visible_timer_cb.isChecked())
+                self.assertEqual(config._font_size_input.text(), "180")
+                self.assertEqual(config._music_fn_label.text(), "")
+                self.assertEqual(window._timerCorner, 3)
+                self.assertIsNone(window._slidesWidget._view._bg_pic)
+                settings.sync()
+                self.assertEqual(settings.value("end_time", type=str), "10:00:00")
+                self.assertEqual(settings.value("music_file", type=str), "")
+            finally:
+                window.close()
 
 
 if __name__ == "__main__":

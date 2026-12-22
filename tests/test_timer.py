@@ -72,13 +72,12 @@ class CountdownTimerAnimationTests(unittest.TestCase):
         self.finish_animation(0)
         self.assertEqual(self.timer._digit_opacities[0], 1.0)
 
-    def test_zero_only_fades_the_last_digit(self):
+    def test_timer_disappears_at_zero(self):
         self.tick(1)
         self.tick(0)
-        self.assertEqual(self.timer.text(), "00:00")
-        self.assertEqual(set(self.timer._digit_opacities), {4})
-        self.finish_animation(4)
-        self.assertEqual(self.timer._digit_opacities[4], 0.0)
+        self.assertEqual(self.timer.text(), "")
+        self.assertFalse(self.timer._digit_opacities)
+        self.assertFalse(self.timer._digit_animation_phases)
 
     def test_animation_starts_at_default_and_configured_second(self):
         self.tick(62)

@@ -236,6 +236,12 @@ class CountdownTimer(QtWidgets.QLabel):
             return
 
         text = self._format_countdown(diff_seconds)
+        if diff_seconds == 0:
+            self._reset_digit_animations()
+            self.setText("")
+            self._last_display_text = text
+            return
+
         if self._last_display_text is not None and text != self._last_display_text:
             self._reset_digit_animations()
         self.setText(text)
@@ -246,11 +252,7 @@ class CountdownTimer(QtWidgets.QLabel):
             and text != self._last_display_text
             and 0 <= diff_seconds <= self._animation_start_seconds
         ):
-            next_text = (
-                self._format_countdown(diff_seconds - 1)
-                if diff_seconds > 0
-                else text[:-1] + " "
-            )
+            next_text = self._format_countdown(diff_seconds - 1)
             self._animate_digits(self._last_display_text, text, next_text)
 
         self._last_display_text = text
