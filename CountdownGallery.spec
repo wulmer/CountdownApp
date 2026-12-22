@@ -15,13 +15,13 @@ a = Analysis(
     optimize=0,
 )
 
-# Exclude PyQt5's older VC++ runtime DLLs to prevent runtime collisions
+# Exclude PyQt6's older VC++ runtime DLLs to prevent runtime collisions
 a.binaries = [
     x for x in a.binaries
     if not x[0].lower().endswith((
-        'pyqt5\\qt5\\bin\\msvcp140.dll',
-        'pyqt5\\qt5\\bin\\vcruntime140.dll',
-        'pyqt5\\qt5\\bin\\vcruntime140_1.dll',
+        'pyqt6\\qt6\\bin\\msvcp140.dll',
+        'pyqt6\\qt6\\bin\\vcruntime140.dll',
+        'pyqt6\\qt6\\bin\\vcruntime140_1.dll',
     ))
 ]
 

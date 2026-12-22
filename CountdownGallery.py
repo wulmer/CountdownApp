@@ -1,8 +1,9 @@
 import os
 import sys
-os.environ['QT_MULTIMEDIA_PREFERRED_PLUGINS'] = 'windowsmediafoundation'
 
-from PyQt5 import QtWidgets
+os.environ["QT_MULTIMEDIA_PREFERRED_PLUGINS"] = "windowsmediafoundation"
+
+from PyQt6 import QtWidgets
 
 from countdownapp import GalleryCountdownWindow
 
@@ -11,4 +12,4 @@ if __name__ == "__main__":
 
     ui = GalleryCountdownWindow()
     ui.show()
-    sys.exit(app.exec_())
+    sys.exit(app.exec())

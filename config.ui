@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>472</width>
-    <height>866</height>
+    <height>700</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -374,6 +374,74 @@ wenn kein Video kommt</string>
     </widget>
    </item>
    <item>
+    <widget class="QGroupBox" name="_timer_animation_group">
+     <property name="title">
+      <string>Timer Animation</string>
+     </property>
+     <layout class="QFormLayout" name="timerAnimationFormLayout">
+      <item row="0" column="1">
+       <widget class="QCheckBox" name="_timer_animation_cb">
+        <property name="text">
+         <string>Animation aktivieren</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="0">
+       <widget class="QLabel" name="timerAnimationZoomLabel">
+        <property name="text">
+         <string>Zoom:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="1" column="1">
+       <widget class="QSpinBox" name="_timer_animation_zoom">
+        <property name="minimum">
+         <number>100</number>
+        </property>
+        <property name="maximum">
+         <number>200</number>
+        </property>
+        <property name="value">
+         <number>120</number>
+        </property>
+        <property name="suffix">
+         <string> %</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="0">
+       <widget class="QLabel" name="timerAnimationStartLabel">
+        <property name="text">
+         <string>Start bei Restzeit:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="2" column="1">
+       <widget class="QSpinBox" name="_timer_animation_start_seconds">
+        <property name="toolTip">
+         <string>Animation startet, sobald diese Restzeit erreicht ist.</string>
+        </property>
+        <property name="minimum">
+         <number>1</number>
+        </property>
+        <property name="maximum">
+         <number>86400</number>
+        </property>
+        <property name="value">
+         <number>60</number>
+        </property>
+        <property name="suffix">
+         <string> s</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
     <widget class="QGroupBox" name="groupBox_5">
      <property name="title">
       <string>Video direkt nach Countdown</string>
@@ -534,11 +602,18 @@ wenn kein Video kommt</string>
        </spacer>
       </item>
       <item>
-       <widget class="QPushButton" name="_but_close">
-        <property name="text">
-         <string>Schließen</string>
-        </property>
-       </widget>
+        <widget class="QPushButton" name="_but_reset">
+         <property name="text">
+          <string>Zurücksetzen</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="_but_close">
+         <property name="text">
+          <string>Beenden</string>
+         </property>
+        </widget>
       </item>
      </layout>
     </widget>
@@ -567,6 +642,9 @@ wenn kein Video kommt</string>
   <tabstop>_padding_x_slider</tabstop>
   <tabstop>_padding_y_slider</tabstop>
   <tabstop>_auto_quit_cb</tabstop>
+  <tabstop>_timer_animation_cb</tabstop>
+  <tabstop>_timer_animation_zoom</tabstop>
+  <tabstop>_timer_animation_start_seconds</tabstop>
   <tabstop>_vid_fn_label</tabstop>
   <tabstop>_vid_fn_button</tabstop>
   <tabstop>_dir_label</tabstop>
@@ -575,6 +653,7 @@ wenn kein Video kommt</string>
   <tabstop>_slideshow_paddings</tabstop>
   <tabstop>_cb_show_slides_frame</tabstop>
   <tabstop>_but_fullscreen</tabstop>
+  <tabstop>_but_reset</tabstop>
   <tabstop>_but_close</tabstop>
  </tabstops>
  <resources/>

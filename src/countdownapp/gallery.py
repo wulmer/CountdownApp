@@ -2,11 +2,14 @@ import datetime
 import sys
 from pathlib import Path
 
-from PyQt5 import QtCore, QtGui, QtMultimedia, QtMultimediaWidgets, QtWidgets, uic
+from PyQt6 import QtCore, QtGui, QtMultimedia, QtMultimediaWidgets, QtWidgets, uic
 
 from .timer import CountdownTimer
 
 IMG_SUFFIXES = {".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".png"}
+SETTINGS_ORGANIZATION = "CountdownGallery"
+SETTINGS_APPLICATION = "CountdownGallery"
+SETTINGS_VERSION = 1
 
 
 def resource_path(relative_path: str) -> Path:
@@ -40,6 +43,11 @@ class PixmapView(QtWidgets.QWidget):
 
     def clear(self):
         self._pic = None
+        self.resizeEvent()
+
+    def clear_background_picture(self):
+        self._bg_pic = None
+        self._bg_pic_label.clear()
         self.resizeEvent()
 
     def calc_margins(self, outside, inside):
@@ -132,6 +140,9 @@ class Slideshow(QtWidgets.QWidget):
     def set_background_picture(self, filename: Path):
         self._view.set_background_picture(filename)
 
+    def clear_background_picture(self):
+        self._view.clear_background_picture()
+
     def set_pixmap(self, pixmap):
         self._view.set_next(pixmap)
 
@@ -150,7 +161,7 @@ class Slideshow(QtWidgets.QWidget):
 
 
 class GalleryCountdownWindow(QtWidgets.QMainWindow):
-    def __init__(self):
+    def __init__(self, settings: QtCore.QSettings | None = None):
         super().__init__()
         self._timerWidget: CountdownTimer
         self._slidesWidget: Slideshow
@@ -159,9 +170,12 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         self._is_fullscreen: bool = False
         self._timerCorner: int = 3
         self._music_player = QtMultimedia.QMediaPlayer()
+        self._music_audio_output = QtMultimedia.QAudioOutput(self._music_player)
+        self._music_player.setAudioOutput(self._music_audio_output)
         self._auto_quit: bool = True
+        self._resetting_settings = False
         self._init_ui()
-        self._config_window = GalleryConfigWindow(self)
+        self._config_window = GalleryConfigWindow(self, settings)
         self._config_window.show()
 
     def _init_ui(self):
@@ -202,17 +216,15 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         self._video_widget.hide()
         self._video_widget.lower()
 
-        self._video_player = QtMultimedia.QMediaPlayer(
-            None, QtMultimedia.QMediaPlayer.VideoSurface
+        self._video_player = QtMultimedia.QMediaPlayer(self)
+        self._video_audio_output = QtMultimedia.QAudioOutput(self._video_player)
+        self._video_player.setAudioOutput(self._video_audio_output)
+        self._video_player.errorOccurred.connect(
+            lambda error, error_string: print(error, error_string)
         )
-        self._video_player.error.connect(lambda x: print(x))
         self._video_player.setVideoOutput(self._video_widget)
-        self._video_player.stateChanged[QtMultimedia.QMediaPlayer.State].connect(
-            self._on_video_state_changed
-        )
-        self._video_player.mediaStatusChanged[
-            QtMultimedia.QMediaPlayer.MediaStatus
-        ].connect(self._media_status_changed)
+        self._video_player.playbackStateChanged.connect(self._on_video_state_changed)
+        self._video_player.mediaStatusChanged.connect(self._media_status_changed)
 
         self._stacked_widget.addWidget(self._video_widget)
 
@@ -224,7 +236,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def setRemainingMusicTime(self, diff_seconds):
         mp = self._music_player
-        if mp.isAudioAvailable():
+        if mp.hasAudio():
             duration = mp.duration()
             seek_time = int(duration - diff_seconds * 1000)
             if seek_time >= 0:
@@ -238,6 +250,15 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def setTimerPaddingY(self, padding):
         self._timerWidget.setPaddingY(padding)
+
+    def setTimerAnimationEnabled(self, enabled: bool):
+        self._timerWidget.setAnimationEnabled(enabled)
+
+    def setTimerAnimationZoom(self, zoom_percent: int):
+        self._timerWidget.setAnimationZoomPercent(zoom_percent)
+
+    def setTimerAnimationStartSeconds(self, seconds: int):
+        self._timerWidget.setAnimationStartSeconds(seconds)
 
     def set_background_picture(self, filename: Path):
         self._slidesWidget.show()
@@ -253,27 +274,27 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
             self._shortcut_help_label.setHidden(False)
 
     def keyPressEvent(self, event):
-        if event.key() == QtCore.Qt.Key_F:
+        if event.key() == QtCore.Qt.Key.Key_F:
             self.setFullScreen(not self._is_fullscreen)
-        elif event.key() == QtCore.Qt.Key_Q:
+        elif event.key() == QtCore.Qt.Key.Key_Q:
             self.close()
-        elif event.key() == QtCore.Qt.Key_1:
+        elif event.key() == QtCore.Qt.Key.Key_1:
             self.setTimerCorner(1)
-        elif event.key() == QtCore.Qt.Key_2:
+        elif event.key() == QtCore.Qt.Key.Key_2:
             self.setTimerCorner(2)
-        elif event.key() == QtCore.Qt.Key_3:
+        elif event.key() == QtCore.Qt.Key.Key_3:
             self.setTimerCorner(3)
-        elif event.key() == QtCore.Qt.Key_4:
+        elif event.key() == QtCore.Qt.Key.Key_4:
             self.setTimerCorner(4)
-        elif event.key() == QtCore.Qt.Key_6:
+        elif event.key() == QtCore.Qt.Key.Key_6:
             self.setTimerCorner(6)
-        elif event.key() == QtCore.Qt.Key_7:
+        elif event.key() == QtCore.Qt.Key.Key_7:
             self.setTimerCorner(7)
-        elif event.key() == QtCore.Qt.Key_8:
+        elif event.key() == QtCore.Qt.Key.Key_8:
             self.setTimerCorner(8)
-        elif event.key() == QtCore.Qt.Key_9:
+        elif event.key() == QtCore.Qt.Key.Key_9:
             self.setTimerCorner(9)
-        elif event.key() == QtCore.Qt.Key_Escape:
+        elif event.key() == QtCore.Qt.Key.Key_Escape:
             self.setFullScreen(False)
 
     def setTimerCorner(self, corner: int):
@@ -359,7 +380,11 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def _on_video_state_changed(self, state):
         print(f"video state: {state}")
-        if state == QtMultimedia.QMediaPlayer.State.StoppedState and self._auto_quit:
+        if (
+            state == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState
+            and self._auto_quit
+            and not self._resetting_settings
+        ):
             self.close()
 
     def _on_timer_finished(self):
@@ -368,9 +393,7 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
         video_file = self._config_window._vid_fn_label.text()
         if video_file:
             self._stacked_widget.setCurrentWidget(self._video_widget)
-            self._video_player.setMedia(
-                QtMultimedia.QMediaContent(QtCore.QUrl.fromLocalFile(video_file))
-            )
+            self._video_player.setSource(QtCore.QUrl.fromLocalFile(video_file))
             self._video_player.play()
         else:
             # no video, check if auto quit
@@ -379,31 +402,318 @@ class GalleryCountdownWindow(QtWidgets.QMainWindow):
 
     def closeEvent(self, event):
         if self._timerWidget is not None:
-            self._timerWidget._active = False
+            self._timerWidget.cancel()
+        self._config_window._save_settings()
         self._config_window.close()
         event.accept()
 
 
 class GalleryConfigWindow(QtWidgets.QWidget):
-    def __init__(self, gallery_window: GalleryCountdownWindow):
+    def __init__(
+        self,
+        gallery_window: GalleryCountdownWindow,
+        settings: QtCore.QSettings | None = None,
+    ):
         super().__init__()
         self._gallery_window = gallery_window
+        self._settings = settings or QtCore.QSettings(
+            QtCore.QSettings.Format.IniFormat,
+            QtCore.QSettings.Scope.UserScope,
+            SETTINGS_ORGANIZATION,
+            SETTINGS_APPLICATION,
+        )
+        self._settings_recovery_needed = False
         self._timer_color = QtGui.QColor("white")
         uic.loadUi(resource_path("config.ui"), self)
-        self._init_ui()
+        self._create_settings_tabs()
 
-        # initialize app with config dialog values
+        # Preserve the existing first-run defaults before applying stored values.
         self._padding_x_slider.setValue(20)
         self._padding_y_slider.setValue(20)
+        self._settings_defaults = self._collect_settings()
+        self._apply_settings(self._load_settings())
+        self._init_ui()
+
+        self._initialize_application_from_settings()
+
+        self.show()
+
+    def _initialize_application_from_settings(self):
+        # Initialize the application from the (possibly restored) dialog values.
         self.on_end_time_changed()
         self.on_pause_changed()
         self.on_timer_visible_cb_changed()
         self.on_font_changed()
+        self._gallery_window._timerWidget.setFontColor(self._timer_color)
         self.on_padding_x_value_changed()
         self.on_padding_y_value_changed()
+        self.on_auto_quit_cb_changed()
+        self.on_timer_animation_enabled_changed()
+        self.on_timer_animation_settings_changed()
         self.on_slideshow_padding_changed()
+        self.on_show_slides_frame_cb_changed()
 
-        self.show()
+        bg_filename = self._bg_fn_label.text()
+        if bg_filename:
+            self._gallery_window.set_background_picture(Path(bg_filename))
+
+        slideshow_dir = self._dir_label.text()
+        if slideshow_dir:
+            self._gallery_window._slidesWidget.start(Path(slideshow_dir))
+
+    def _collect_settings(self) -> dict[str, object]:
+        return {
+            "end_time": self._end_time_input.text(),
+            "font_family": self._font_select.currentText(),
+            "font_size": self._font_size_input.text(),
+            "font_color": self._timer_color.name(),
+            "timer_corner": self._gallery_window._timerCorner,
+            "timer_visible": self._visible_timer_cb.isChecked(),
+            "padding_x": self._padding_x_slider.value(),
+            "padding_y": self._padding_y_slider.value(),
+            "auto_quit": self._auto_quit_cb.isChecked(),
+            "animation_enabled": self._timer_animation_cb.isChecked(),
+            "animation_zoom": self._timer_animation_zoom.value(),
+            "animation_start_seconds": self._timer_animation_start_seconds.value(),
+            "music_file": self._music_fn_label.text(),
+            "background_file": self._bg_fn_label.text(),
+            "video_file": self._vid_fn_label.text(),
+            "slideshow_dir": self._dir_label.text(),
+            "pause_seconds": self._pause_input.text(),
+            "slideshow_paddings": self._slideshow_paddings.text(),
+            "show_slides_frame": self._cb_show_slides_frame.isChecked(),
+        }
+
+    def _load_settings(self) -> dict[str, object]:
+        values = self._settings_defaults.copy()
+        try:
+            self._settings.sync()
+            status = self._settings.status()
+            if status == QtCore.QSettings.Status.FormatError:
+                self._settings_recovery_needed = True
+                return values
+            if status != QtCore.QSettings.Status.NoError:
+                return values
+            if not self._settings.contains("version"):
+                return values
+            if self._settings.value("version", -1, type=int) != SETTINGS_VERSION:
+                return values
+
+            for key, default in values.items():
+                if not self._settings.contains(key):
+                    continue
+                try:
+                    value = self._settings.value(key, default, type=type(default))
+                    values[key] = self._validated_setting(key, value, default)
+                except (TypeError, ValueError, OverflowError):
+                    # Ignore a bad value without losing other usable preferences.
+                    values[key] = default
+        except (OSError, RuntimeError, TypeError, ValueError, OverflowError):
+            # Settings I/O must never prevent the UI from starting.
+            return self._settings_defaults.copy()
+        return values
+
+    def _validated_setting(self, key: str, value: object, default: object) -> object:
+        if key in {"timer_visible", "auto_quit", "animation_enabled", "show_slides_frame"}:
+            return value if type(value) is bool else default
+
+        if key == "end_time":
+            if isinstance(value, str):
+                try:
+                    if len(value) == 8 and value[2] == ":" and value[5] == ":":
+                        datetime.time.fromisoformat(value)
+                        return value
+                except ValueError:
+                    pass
+            return default
+
+        if key == "font_family":
+            if isinstance(value, str) and self._font_select.findText(value) >= 0:
+                return value
+            return default
+
+        if key == "font_color":
+            color = QtGui.QColor(str(value))
+            return color.name() if color.isValid() else default
+
+        if key == "timer_corner":
+            return value if value in {1, 2, 3, 4, 6, 7, 8, 9} else default
+
+        if key in {"padding_x", "padding_y"}:
+            slider = (
+                self._padding_x_slider if key == "padding_x" else self._padding_y_slider
+            )
+            return value if slider.minimum() <= value <= slider.maximum() else default
+
+        if key == "font_size":
+            try:
+                size = int(value)
+                return str(size) if 1 <= size <= 1000 else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        if key == "animation_zoom":
+            return (
+                value
+                if self._timer_animation_zoom.minimum()
+                <= value
+                <= self._timer_animation_zoom.maximum()
+                else default
+            )
+
+        if key == "animation_start_seconds":
+            return (
+                value
+                if self._timer_animation_start_seconds.minimum()
+                <= value
+                <= self._timer_animation_start_seconds.maximum()
+                else default
+            )
+
+        if key == "pause_seconds":
+            try:
+                pause = int(value)
+                return str(pause) if 1 <= pause <= 86400 else default
+            except (TypeError, ValueError, OverflowError):
+                return default
+
+        if key == "slideshow_paddings":
+            try:
+                paddings = [int(part) for part in str(value).split()]
+                if (
+                    len(paddings) == 4
+                    and all(0 <= padding <= 100 for padding in paddings)
+                    and paddings[0] + paddings[2] < 100
+                    and paddings[1] + paddings[3] < 100
+                ):
+                    return " ".join(str(padding) for padding in paddings)
+            except (TypeError, ValueError, OverflowError):
+                pass
+            return default
+
+        if key in {"music_file", "background_file", "video_file", "slideshow_dir"}:
+            if not isinstance(value, str) or not value:
+                return ""
+            path = Path(value).expanduser()
+            if key == "slideshow_dir":
+                return str(path) if path.is_dir() else ""
+            return str(path) if path.is_file() else ""
+
+        return value
+
+    def _apply_settings(self, values: dict[str, object]):
+        self._end_time_input.setText(str(values["end_time"]))
+        self._font_select.setCurrentText(str(values["font_family"]))
+        self._font_size_input.setText(str(values["font_size"]))
+        self._timer_color = QtGui.QColor(str(values["font_color"]))
+        self._font_color_button.setStyleSheet(
+            f"background-color: {self._timer_color.name()}"
+        )
+        self._gallery_window.setTimerCorner(int(values["timer_corner"]))
+        self._visible_timer_cb.setChecked(bool(values["timer_visible"]))
+        self._padding_x_slider.setValue(int(values["padding_x"]))
+        self._padding_y_slider.setValue(int(values["padding_y"]))
+        self._auto_quit_cb.setChecked(bool(values["auto_quit"]))
+        self._timer_animation_cb.setChecked(bool(values["animation_enabled"]))
+        self._timer_animation_zoom.setValue(int(values["animation_zoom"]))
+        self._timer_animation_start_seconds.setValue(
+            int(values["animation_start_seconds"])
+        )
+        self._music_fn_label.setText(str(values["music_file"]))
+        self._bg_fn_label.setText(str(values["background_file"]))
+        self._vid_fn_label.setText(str(values["video_file"]))
+        self._dir_label.setText(str(values["slideshow_dir"]))
+        self._pause_input.setText(str(values["pause_seconds"]))
+        self._slideshow_paddings.setText(str(values["slideshow_paddings"]))
+        self._cb_show_slides_frame.setChecked(bool(values["show_slides_frame"]))
+
+    def _save_settings(self):
+        values = self._collect_settings()
+        try:
+            if self._settings_recovery_needed:
+                # A fresh QSettings instance can replace a malformed INI file;
+                # keep the app usable and let this close repair the profile.
+                self._settings = QtCore.QSettings(
+                    self._settings.fileName(), QtCore.QSettings.Format.IniFormat
+                )
+                self._settings.clear()
+                self._settings_recovery_needed = False
+            self._settings.setValue("version", SETTINGS_VERSION)
+            for key, value in values.items():
+                self._settings.setValue(key, value)
+            self._settings.sync()
+            if self._settings.status() != QtCore.QSettings.Status.NoError:
+                print("Warning: could not save CountdownGallery settings", file=sys.stderr)
+                return False
+            return True
+        except (OSError, RuntimeError, TypeError, ValueError, OverflowError) as error:
+            print(
+                f"Warning: could not save CountdownGallery settings: {error}",
+                file=sys.stderr,
+            )
+            return False
+
+    def on_reset_settings_clicked(self):
+        answer = QtWidgets.QMessageBox.question(
+            self,
+            "Einstellungen zurücksetzen",
+            "Alle Einstellungen auf Werkseinstellungen zurücksetzen? "
+            "Gespeicherte Werte werden ersetzt.",
+            QtWidgets.QMessageBox.StandardButton.Yes
+            | QtWidgets.QMessageBox.StandardButton.No,
+            QtWidgets.QMessageBox.StandardButton.No,
+        )
+        if answer != QtWidgets.QMessageBox.StandardButton.Yes:
+            return
+
+        gallery = self._gallery_window
+        gallery._resetting_settings = True
+        try:
+            gallery._slidesWidget.stop()
+            gallery._slidesWidget.clear_background_picture()
+            gallery._music_player.stop()
+            gallery._music_player.setSource(QtCore.QUrl())
+            gallery._video_player.stop()
+            gallery._video_player.setSource(QtCore.QUrl())
+            gallery._video_widget.hide()
+            gallery._stacked_widget.setCurrentWidget(gallery._widget)
+        finally:
+            gallery._resetting_settings = False
+
+        self._apply_settings(self._settings_defaults.copy())
+        self._initialize_application_from_settings()
+        if not self._save_settings():
+            QtWidgets.QMessageBox.warning(
+                self,
+                "Einstellungen",
+                "Die Werkseinstellungen wurden übernommen, konnten aber nicht "
+                "gespeichert werden.",
+            )
+
+    def _create_settings_tabs(self):
+        root_layout = self.layout()
+        self._settings_tabs = QtWidgets.QTabWidget(self)
+        tab_groups = (
+            ("Timer", ("groupBox", "_timer_animation_group")),
+            ("Bilder && Musik", ("groupBox_4", "groupBox_2", "groupBox_3", "groupBox_5")),
+            # ("Hintergrund", ("groupBox_2",)),
+            # ("Diashow", ("groupBox_3",)),
+            # ("Video", ("groupBox_5",)),
+        )
+
+        for title, group_names in tab_groups:
+            page = QtWidgets.QWidget(self._settings_tabs)
+            page_layout = QtWidgets.QVBoxLayout(page)
+            for group_name in group_names:
+                group = self.findChild(QtWidgets.QGroupBox, group_name)
+                if group is None:
+                    raise RuntimeError(f"Missing settings group: {group_name}")
+                root_layout.removeWidget(group)
+                page_layout.addWidget(group)
+            page_layout.addStretch(1)
+            self._settings_tabs.addTab(page, title)
+
+        root_layout.insertWidget(0, self._settings_tabs)
 
     def _init_ui(self):
         self._visible_timer_cb.stateChanged.connect(self.on_timer_visible_cb_changed)
@@ -427,9 +737,20 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._padding_x_slider.valueChanged.connect(self.on_padding_x_value_changed)
         self._padding_y_slider.valueChanged.connect(self.on_padding_y_value_changed)
         self._auto_quit_cb.stateChanged.connect(self.on_auto_quit_cb_changed)
+        self._timer_animation_cb.toggled.connect(
+            self.on_timer_animation_enabled_changed
+        )
+        self._timer_animation_zoom.valueChanged.connect(
+            self.on_timer_animation_settings_changed
+        )
+        self._timer_animation_start_seconds.valueChanged.connect(
+            self.on_timer_animation_settings_changed
+        )
 
         self._music_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._music_fn_button.clicked.connect(self.on_music_fn_button_clicked)
         self._music_play_button.clicked.connect(self.on_music_play_button_clicked)
@@ -442,17 +763,21 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         self._gallery_window._music_player.positionChanged.connect(
             self.on_music_position_changed
         )
-        self._gallery_window._music_player.stateChanged.connect(
+        self._gallery_window._music_player.playbackStateChanged.connect(
             self.on_music_player_state_changed
         )
 
         self._bg_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._bg_fn_button.clicked.connect(self.on_bg_fn_button_clicked)
 
         self._dir_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_DirIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_DirIcon
+            ),
         )
         self._dir_button.clicked.connect(self.on_dir_button_clicked)
 
@@ -463,7 +788,9 @@ class GalleryConfigWindow(QtWidgets.QWidget):
         )
 
         self._vid_fn_button.setIcon(
-            QtWidgets.QApplication.style().standardIcon(QtWidgets.QStyle.SP_FileIcon),
+            QtWidgets.QApplication.style().standardIcon(
+                QtWidgets.QStyle.StandardPixmap.SP_FileIcon
+            ),
         )
         self._vid_fn_button.clicked.connect(self.on_vid_fn_button_clicked)
 
@@ -471,6 +798,7 @@ class GalleryConfigWindow(QtWidgets.QWidget):
             lambda: self._gallery_window.setFullScreen(True)
         )
         self._but_close.clicked.connect(self.close)
+        self._but_reset.clicked.connect(self.on_reset_settings_clicked)
 
         self._cb_show_slides_frame.stateChanged.connect(
             self.on_show_slides_frame_cb_changed
@@ -478,6 +806,20 @@ class GalleryConfigWindow(QtWidgets.QWidget):
 
     def on_auto_quit_cb_changed(self):
         self._gallery_window._auto_quit = self._auto_quit_cb.isChecked()
+
+    def on_timer_animation_enabled_changed(self):
+        enabled = self._timer_animation_cb.isChecked()
+        self._gallery_window.setTimerAnimationEnabled(enabled)
+        self._timer_animation_zoom.setEnabled(enabled)
+        self._timer_animation_start_seconds.setEnabled(enabled)
+
+    def on_timer_animation_settings_changed(self):
+        self._gallery_window.setTimerAnimationZoom(
+            self._timer_animation_zoom.value()
+        )
+        self._gallery_window.setTimerAnimationStartSeconds(
+            self._timer_animation_start_seconds.value()
+        )
 
     def on_timer_visible_cb_changed(self):
         if self._visible_timer_cb.isChecked():
@@ -503,22 +845,22 @@ class GalleryConfigWindow(QtWidgets.QWidget):
 
     def on_music_play_button_clicked(self, checked):
         if (
-            self._gallery_window._music_player.state()
-            == QtMultimedia.QMediaPlayer.State.StoppedState
+            self._gallery_window._music_player.playbackState()
+            == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState
         ):
             music_file = Path(self._music_fn_label.text())
-            self._gallery_window._music_player.setMedia(
-                QtMultimedia.QMediaContent(QtCore.QUrl.fromLocalFile(str(music_file)))
+            self._gallery_window._music_player.setSource(
+                QtCore.QUrl.fromLocalFile(str(music_file))
             )
             self._gallery_window._music_player.play()
         else:
             self._gallery_window._music_player.stop()
 
     def on_music_player_state_changed(self, newstate):
-        if newstate == QtMultimedia.QMediaPlayer.State.PlayingState:
+        if newstate == QtMultimedia.QMediaPlayer.PlaybackState.PlayingState:
             QtCore.QTimer.singleShot(100, self.on_end_time_changed)
             self._music_play_button.setChecked(True)
-        if newstate == QtMultimedia.QMediaPlayer.State.StoppedState:
+        if newstate == QtMultimedia.QMediaPlayer.PlaybackState.StoppedState:
             self._music_play_button.setChecked(False)
 
     def on_music_position_changed(self, position):
@@ -583,10 +925,10 @@ class GalleryConfigWindow(QtWidgets.QWidget):
     def on_end_time_changed(self):
         text = self._end_time_input.text()
         try:
-            end_time = datetime.datetime.combine(
-                datetime.datetime.today(), datetime.time.fromisoformat(text)
-            )
             current_time = datetime.datetime.now()
+            end_time = datetime.datetime.combine(
+                current_time.date(), datetime.time.fromisoformat(text)
+            )
             diff_seconds = (end_time - current_time).total_seconds()
             if diff_seconds < 0:
                 end_time = end_time + datetime.timedelta(days=1)

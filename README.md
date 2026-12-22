@@ -1,6 +1,6 @@
 # CountdownGallery
 
-CountdownGallery is a PyQt-based full-screen countdown timer built for presentations, events, and celebrations — like birthdays, parties, or any special occasion. Display it in full-screen mode over a photo slideshow with a large, bold countdown overlay so everyone in the room can see the seconds ticking away.
+CountdownGallery is a PyQt6-based full-screen countdown timer built for presentations, events, and celebrations — like birthdays, parties, or any special occasion. Display it in full-screen mode over a photo slideshow with a large, bold countdown overlay so everyone in the room can see the seconds ticking away.
 
 ## Features
 
