@@ -48,11 +48,17 @@ class CountdownTimer(QtWidgets.QLabel):
 
     def paintEvent(self, event):
         """Paint each digit with its scale transform around its own center."""
+        painter = QtGui.QPainter(self)
+        painter.setCompositionMode(
+            QtGui.QPainter.CompositionMode.CompositionMode_Source
+        )
+        painter.fillRect(self.rect(), QtCore.Qt.GlobalColor.transparent)
+        painter.setCompositionMode(
+            QtGui.QPainter.CompositionMode.CompositionMode_SourceOver
+        )
         text = self.text()
         if not text:
             return
-
-        painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.TextAntialiasing)
         painter.setFont(self.font())
 
